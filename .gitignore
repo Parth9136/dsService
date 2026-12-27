@@ -1,1 +1,6 @@
-/dsenv
+.env
+dsenv/
+__pycache__/
+*.pyc
+.vscode/
+.idea/
