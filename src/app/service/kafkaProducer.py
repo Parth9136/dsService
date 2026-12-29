@@ -8,7 +8,7 @@ logger = logging.getLogger(__name__)
 
 
 class KafkaExpenseProducer:
-    """Publishes extracted expenses to the Kafka topic consumed by expenseService."""
+    """Publishes extracted transactions to the Kafka topic consumed by expenseService."""
 
     def __init__(self):
         host = os.getenv("KAFKA_HOST", "localhost")
@@ -21,10 +21,22 @@ class KafkaExpenseProducer:
         )
 
     def publish_expense(self, expense, user_id="default"):
-        payload = expense.model_dump()
+        payload = dict(expense.model_dump()) if hasattr(expense, "model_dump") else dict(expense)
         if not payload.get("user_id"):
             payload["user_id"] = user_id
+
+        # Remove internal helper keys that should not be stored in DB
+        payload.pop("extraction_method", None)
+
         self.producer.send(self.topic, key=payload["user_id"], value=payload)
         self.producer.flush()
-        logger.info("Published expense event to topic=%s key=%s", self.topic, payload["user_id"])
+        logger.info(
+            "Published %s to topic=%s key=%s platform=%s category=%s",
+            payload.get("transaction_type", "debit"),
+            self.topic,
+            payload["user_id"],
+            payload.get("platform"),
+            payload.get("category"),
+        )
+        # Return the payload (keeps top-level amount/merchant/currency for API consumers)
         return payload
